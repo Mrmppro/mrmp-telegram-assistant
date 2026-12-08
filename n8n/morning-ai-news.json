@@ -1,0 +1,69 @@
+{
+  "name": "خبرنامهٔ صبحگاهی هوش مصنوعی (FreeLLMAPI)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [ { "triggerAtHour": 8 } ] }
+      },
+      "id": "a1",
+      "name": "هر روز ساعت ۸ صبح",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": { "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", "options": {} },
+      "id": "a2",
+      "name": "خبرهای هوش مصنوعی (RSS)",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// the 10 newest headlines, as one text for the model\nconst items = $input.all().slice(0, 10);\nconst list = items.map((it, i) => `${i + 1}. ${it.json.title}\\n${it.json.link}`).join('\\n\\n');\nreturn [{ json: { list } }];"
+      },
+      "id": "a3",
+      "name": "۱۰ خبر آخر",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://freellmapi:3001/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'auto:smart', messages: [ { role: 'system', content: 'You write short, simple Persian news briefs for Persian speakers who are beginners in AI. No Markdown stars. Write company, product and people names in English letters exactly as in the source (for example Nvidia, DoorDash, OpenAI). Never mix Persian and English letters inside one word.' }, { role: 'user', content: 'از این خبرها ۵ تای مهم‌تر رو انتخاب کن و برای هر کدوم یک خط فارسی ساده بنویس، با لینکش زیرش. اول یک خط عنوان: «☕ خبرنامهٔ صبحگاهی هوش مصنوعی».\\n\\n' + $json.list } ] }) }}",
+        "options": { "timeout": 120000 }
+      },
+      "id": "a4",
+      "name": "خلاصهٔ فارسی با FreeLLMAPI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 0]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_USER_ID",
+        "text": "={{ $json.choices[0].message.content }}",
+        "additionalFields": { "appendAttribution": false, "disable_web_page_preview": true }
+      },
+      "id": "a5",
+      "name": "فرستادن به تلگرام",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [880, 0]
+    }
+  ],
+  "connections": {
+    "هر روز ساعت ۸ صبح": { "main": [ [ { "node": "خبرهای هوش مصنوعی (RSS)", "type": "main", "index": 0 } ] ] },
+    "خبرهای هوش مصنوعی (RSS)": { "main": [ [ { "node": "۱۰ خبر آخر", "type": "main", "index": 0 } ] ] },
+    "۱۰ خبر آخر": { "main": [ [ { "node": "خلاصهٔ فارسی با FreeLLMAPI", "type": "main", "index": 0 } ] ] },
+    "خلاصهٔ فارسی با FreeLLMAPI": { "main": [ [ { "node": "فرستادن به تلگرام", "type": "main", "index": 0 } ] ] }
+  },
+  "settings": { "timezone": "America/Vancouver", "executionOrder": "v1" }
+}

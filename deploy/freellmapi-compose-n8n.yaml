@@ -1,0 +1,28 @@
+services:
+  freellmapi:
+    image: ghcr.io/tashfeenahmed/freellmapi:latest
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      FREELLMAPI_HOST_BIND: 127.0.0.1
+    # only this server can reach it: nothing is opened to the internet
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - freellmapi-data:/app/server/data
+    # also on n8n's network, so n8n can call http://freellmapi:3001 (still nothing open to the internet)
+    networks:
+      - default
+      - n8n
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+volumes:
+  freellmapi-data:
+
+networks:
+  n8n:
+    external: true
+    name: root_default
